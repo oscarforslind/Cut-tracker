@@ -150,6 +150,12 @@ td.r,th.r{text-align:right}
 .rules .rt small{display:block;color:var(--mut);font-size:12px}
 .rules .st{font-family:var(--serif);font-size:20px;white-space:nowrap}
 .rules .st.y::before{content:"✓ ";} .rules .st.n{text-decoration:line-through;font-style:italic} .rules .st.u{color:var(--mut);font-style:italic}
+.tabs{display:flex;gap:26px;padding:14px 0;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:0 0 4px;cursor:pointer;font-family:var(--serif);font-size:22px;color:var(--mut);border-bottom:1px solid transparent}
+.tabs button[aria-pressed="true"]{color:var(--fg);font-style:italic;border-bottom-color:var(--fg)}
+#app.t-soft .wrap > :not(.top):not(.tabs):not(.coach):not(#soft):not(.foot){display:none!important}
+#app:not(.t-soft) #soft{display:none!important}
+#app.t-soft #soft{border-bottom:0}
 #app[hidden],#lock[hidden],.goal [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -177,6 +183,7 @@ td.r,th.r{text-align:right}
     </div>
     <button class="btn" id="lockbtn" title="Lock">Lock</button>
   </div>
+  <nav class="tabs" id="tabs"><button data-tab="cut" aria-pressed="true">The Cut</button><button data-tab="soft" aria-pressed="false">75 Soft</button></nav>
   <div class="coach" id="coach"></div>
 
   <section class="card goal" id="goal">
@@ -210,6 +217,7 @@ td.r,th.r{text-align:right}
     <div class="softgrid" id="soft-grid" aria-label="75 day grid"></div>
     <div class="legend"><span><i class="sw" style="background:#111"></i>All rules kept</span><span><i class="sw" style="background:repeating-linear-gradient(45deg,#111 0 1px,transparent 1px 4px);border:1px solid #111"></i>Partly</span><span><i class="sw" style="border:1px solid #111"></i>Not reported</span><span><i class="sw" style="background:#111;position:relative"></i>✕ Broken</span></div>
     <h3 class="softh" id="soft-dayh">Today’s rules</h3>
+    <p class="mut" style="font-size:12px;margin:0 0 8px">Tap any square to see that day. Tell Claude your steps, water and drinks and it ticks them off.</p>
     <ul class="rules" id="soft-rules"></ul>
   </section>
   <section class="card" id="standard">
@@ -745,6 +753,15 @@ $('goalfile').addEventListener('change', async (e) => {
 PIDX = Math.floor(Date.now() / 864e5) % Math.max(1, getPhotos().length);
 
 // ---------- events ----------
+function setTab(t) {
+  $('app').classList.toggle('t-soft', t === 'soft');
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === t)));
+  history.replaceState(null, '', t === 'soft' ? '#75' : location.pathname);
+    if (DATA) render();
+}
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+if (location.hash === '#75') $('app').classList.add('t-soft'), document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === 'soft')));
+
 document.querySelectorAll('#range button').forEach((b) => b.addEventListener('click', () => { RANGE = +b.dataset.r; document.querySelectorAll('#range button').forEach((o) => o.setAttribute('aria-pressed', String(o === b))); drawCal(days()); }));
 document.querySelectorAll('#histtabs button').forEach((b) => b.addEventListener('click', () => { TAB = b.dataset.t; drawHist(); }));
 document.querySelectorAll('.daynav .btn').forEach((b) => b.addEventListener('click', () => { const s = +b.dataset.step; setDay(s === 0 ? iso(new Date()) : addDays(SEL, s)); }));
