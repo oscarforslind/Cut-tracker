@@ -127,6 +127,29 @@ td.r,th.r{text-align:right}
 .gal .it.on{border-color:var(--fg);outline:1px solid var(--fg);outline-offset:3px}
 .gal .x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;background:rgba(231,228,222,.9);color:#111;font-size:16px;line-height:26px;padding:0;cursor:pointer}
 .gal .add{aspect-ratio:3/4;border:1px solid var(--mut);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-style:italic;font-size:22px;color:var(--mut);cursor:pointer;background:transparent}
+.softtop{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
+.softday{display:flex;align-items:baseline;gap:10px}
+.softday .k{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mut)}
+.softday .n{font-family:var(--serif);font-size:clamp(72px,12vw,120px);line-height:.85;font-weight:500}
+.softday .of{font-family:var(--serif);font-style:italic;font-size:24px;color:var(--mut)}
+.softwk{display:flex;gap:26px;flex-wrap:wrap}
+.softwk .l{font-size:9px;color:var(--mut);text-transform:uppercase;letter-spacing:.26em}
+.softwk .v{font-family:var(--serif);font-size:30px;font-weight:500}
+.softgrid{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;max-width:620px}
+.softgrid button{aspect-ratio:1;border:1px solid #111;background:transparent;padding:0;cursor:pointer;font-size:9px;color:var(--mut);position:relative}
+.softgrid button.fut{border-color:#c5c1b9;color:#bdb8af}
+.softgrid button.full{background:#111;color:var(--bg)}
+.softgrid button.part{background:repeating-linear-gradient(45deg,#111 0 1px,transparent 1px 4px)}
+.softgrid button.broke::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#111;background:var(--bg)}
+.softgrid button.today{outline:2px solid #111;outline-offset:2px}
+.softgrid button.sel{box-shadow:inset 0 0 0 2px var(--bg)}
+.softh{font-family:var(--serif);font-style:italic;font-weight:500;font-size:24px;margin:22px 0 6px}
+.rules{list-style:none;margin:0;padding:0;border-top:1px solid var(--soft)}
+.rules li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--soft);align-items:baseline}
+.rules .rt{font-size:14px}
+.rules .rt small{display:block;color:var(--mut);font-size:12px}
+.rules .st{font-family:var(--serif);font-size:20px;white-space:nowrap}
+.rules .st.y::before{content:"✓ ";} .rules .st.n{text-decoration:line-through;font-style:italic} .rules .st.u{color:var(--mut);font-style:italic}
 #app[hidden],#lock[hidden],.goal [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -173,6 +196,22 @@ td.r,th.r{text-align:right}
     </div>
   </section>
 
+
+  <section class="card" id="soft">
+    <div class="head"><h2>75 Soft</h2><span class="mut" style="font-size:10px;letter-spacing:.24em;text-transform:uppercase" id="soft-range"></span></div>
+    <div class="softtop">
+      <div class="softday"><span class="k">Day</span><span class="n num" id="soft-n">–</span><span class="of">of 75</span></div>
+      <div class="softwk">
+        <div><div class="l">Training this week</div><div class="v num" id="soft-gym">–</div></div>
+        <div><div class="l">Treat this week</div><div class="v num" id="soft-treat">–</div></div>
+        <div><div class="l">Perfect days</div><div class="v num" id="soft-perfect">–</div></div>
+      </div>
+    </div>
+    <div class="softgrid" id="soft-grid" aria-label="75 day grid"></div>
+    <div class="legend"><span><i class="sw" style="background:#111"></i>All rules kept</span><span><i class="sw" style="background:repeating-linear-gradient(45deg,#111 0 1px,transparent 1px 4px);border:1px solid #111"></i>Partly</span><span><i class="sw" style="border:1px solid #111"></i>Not reported</span><span><i class="sw" style="background:#111;position:relative"></i>✕ Broken</span></div>
+    <h3 class="softh" id="soft-dayh">Today’s rules</h3>
+    <ul class="rules" id="soft-rules"></ul>
+  </section>
   <section class="card" id="standard">
     <div class="head"><h2>The standard</h2><button class="btn" id="addphoto">Add photo</button></div>
     <div class="gal" id="gal"></div>
@@ -414,7 +453,7 @@ function render() {
   // coach
   coach({ today, td, left, gym, W, streak, wk, alc, sum });
 
-  drawGoal(); showPhoto();
+  drawGoal(); showPhoto(); drawSoft(D);
   drawCal(D);
   drawWeight(W, goal);
   drawDay(D);
@@ -568,8 +607,67 @@ function drawHist() {
   }
 }
 
-function setDay(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; SEL = d; const D = days(); drawDay(D); drawCal(D); }
+function setDay(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; SEL = d; const D = days(); drawDay(D); drawCal(D); drawSoft(D); }
 
+
+
+// ---------- 75 Soft ----------
+function softRules(date, D) {
+  const ch = DATA.challenge; if (!ch) return null;
+  const c = (DATA.checks || {})[date] || {};
+  const r = D.find((d) => d.date === date);
+  const t = targetFor(date);
+  const today = iso(new Date());
+  const over = date < today; // day finished
+  const rules = [
+    ['Under ' + fmt(t.kcal) + ' kcal', r && r.logged ? `${fmt(r.kcal)} kcal` + (over ? '' : ' so far') : 'nothing logged', c.kcal != null ? (c.kcal ? 'y' : 'n') : !(r && r.logged) ? 'u' : r.kcal > t.kcal ? 'n' : over ? 'y' : 'u'],
+    ['Protein ' + fmt(t.protein) + ' g', r && r.logged ? `${fmt(r.protein)} g so far` : '', c.protein != null ? (c.protein ? 'y' : 'n') : (r && r.protein >= t.protein ? 'y' : over && r && r.logged ? 'n' : 'u')],
+    ['8,000 steps', c.steps_n ? `${fmt(c.steps_n)} steps` : '', c.steps == null ? 'u' : c.steps ? 'y' : 'n'],
+    ['3 litres of water', '', c.water == null ? 'u' : c.water ? 'y' : 'n'],
+    ['No candy or chips', c.treat ? 'planned treat used' : '', c.sweets == null ? 'u' : c.sweets ? 'y' : 'n'],
+    ['Drinks only on a planned night', c.drinks_note || '', c.drinks == null ? 'u' : c.drinks ? 'y' : 'n'],
+    ['Honest log', '', c.honest == null ? 'u' : c.honest ? 'y' : 'n'],
+  ];
+  return rules;
+}
+function drawSoft(D) {
+  const ch = DATA.challenge; const sec = $('soft');
+  if (!ch) { sec.hidden = true; return; } sec.hidden = false;
+  const today = iso(new Date());
+  const n = Math.floor((new Date(today + 'T12:00:00') - new Date(ch.start + 'T12:00:00')) / 864e5) + 1;
+  const end = addDays(ch.start, ch.days - 1);
+  $('soft-n').textContent = n < 1 ? '0' : Math.min(n, ch.days);
+  $('soft-range').textContent = `${new Date(ch.start + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – ${new Date(end + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); })();
+  $('soft-gym').textContent = `${(DATA.workouts || []).filter((w) => w.date >= mon && w.date <= today).length} / ${GYM_GOAL}`;
+  const treats = Object.entries(DATA.checks || {}).filter(([k, v]) => k >= mon && k <= today && v.treat).length;
+  $('soft-treat').textContent = `${treats} / 1`;
+  let perfect = 0;
+  const cells = [];
+  for (let i = 0; i < ch.days; i++) {
+    const d = addDays(ch.start, i);
+    const b = el('button', { 'aria-label': `Day ${i + 1}, ${dayName(d)}`, text: String(i + 1) });
+    if (d > today) b.className = 'fut';
+    else {
+      const st = softRules(d, D).map((x) => x[2]);
+      if (st.every((x) => x === 'y')) { b.className = 'full'; perfect++; }
+      else if (st.includes('n') && d < today) b.className = 'broke';
+      else if (st.includes('y')) b.className = 'part';
+    }
+    if (d === today) b.classList.add('today');
+    if (d === SEL) b.classList.add('sel');
+    b.addEventListener('click', () => setDay(d));
+    cells.push(b);
+  }
+  $('soft-grid').replaceChildren(...cells);
+  $('soft-perfect').textContent = perfect;
+  const inRange = SEL >= ch.start && SEL <= end;
+  const dn = Math.floor((new Date(SEL + 'T12:00:00') - new Date(ch.start + 'T12:00:00')) / 864e5) + 1;
+  $('soft-dayh').textContent = inRange ? (SEL === today ? `Today’s rules, day ${dn}` : `Day ${dn}, ${dayName(SEL)}`) : 'Pick a challenge day';
+  const rules = inRange ? softRules(SEL, D) : [];
+  const lab = { y: 'kept', n: 'broken', u: SEL === today ? 'open' : 'not reported' };
+  $('soft-rules').replaceChildren(...rules.map(([t, sub, st]) => el('li', {}, [el('span', { class: 'rt' }, [document.createTextNode(t), sub ? el('small', { text: sub }) : null]), el('span', { class: 'st ' + st, text: lab[st] })])));
+}
 
 // ---------- goal panel ----------
 const QUOTES = [
