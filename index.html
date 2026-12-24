@@ -210,7 +210,7 @@ td.r,th.r{text-align:right}
       <div class="softday"><span class="k">Day</span><span class="n num" id="soft-n">–</span><span class="of">of 75</span></div>
       <div class="softwk">
         <div><div class="l">Training this week</div><div class="v num" id="soft-gym">–</div></div>
-        <div><div class="l">Treat this week</div><div class="v num" id="soft-treat">–</div></div>
+        <div><div class="l" id="soft-treat-l">Treat this week</div><div class="v num" id="soft-treat">–</div></div>
         <div><div class="l">Perfect days</div><div class="v num" id="soft-perfect">–</div></div>
       </div>
     </div>
@@ -632,7 +632,8 @@ function softRules(date, D) {
     ['Protein ' + fmt(t.protein) + ' g', r && r.logged ? `${fmt(r.protein)} g so far` : '', c.protein != null ? (c.protein ? 'y' : 'n') : (r && r.protein >= t.protein ? 'y' : over && r && r.logged ? 'n' : 'u')],
     ['8,000 steps', c.steps_n ? `${fmt(c.steps_n)} steps` : '', c.steps == null ? 'u' : c.steps ? 'y' : 'n'],
     ['3 litres of water', '', c.water == null ? 'u' : c.water ? 'y' : 'n'],
-    ['No candy or chips', c.treat ? 'planned treat used' : '', c.sweets == null ? 'u' : c.sweets ? 'y' : 'n'],
+    (() => { const tr = (ch.trials || []).find((x) => date >= x.from && date <= x.to);
+      return [tr ? 'Only the planned dessert bowl' : 'No candy or chips', tr ? (c.bowl ? 'bowl eaten' : tr.short || '') : (c.treat ? 'planned treat used' : ''), c.sweets == null ? 'u' : c.sweets ? 'y' : 'n']; })(),
     ['Drinks only on a planned night', c.drinks_note || '', c.drinks == null ? 'u' : c.drinks ? 'y' : 'n'],
     ['Honest log', '', c.honest == null ? 'u' : c.honest ? 'y' : 'n'],
   ];
@@ -649,7 +650,9 @@ function drawSoft(D) {
   const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); })();
   $('soft-gym').textContent = `${(DATA.workouts || []).filter((w) => w.date >= mon && w.date <= today).length} / ${GYM_GOAL}`;
   const treats = Object.entries(DATA.checks || {}).filter(([k, v]) => k >= mon && k <= today && v.treat).length;
-  $('soft-treat').textContent = `${treats} / 1`;
+  const trNow = (ch.trials || []).find((x) => today >= x.from && today <= x.to);
+  $('soft-treat').textContent = trNow ? 'Nightly bowl' : `${treats} / 1`;
+  $('soft-treat-l').textContent = trNow ? `Trial until ${new Date(trNow.to + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Treat this week';
   let perfect = 0;
   const cells = [];
   for (let i = 0; i < ch.days; i++) {
